@@ -212,13 +212,13 @@ Lost writes (out of 100): server-4
 
 When requests have a 10% chance of being forwarded to a different server, we finally see variations in the capabilities of our distributed containers.
 
-In OpenLiberty, Payara, and Tomcat, approximately 5-10% of requests read a state request identifier, which is roughly proportional to our failover ratio.
-There are few possible reasons for this...
+In OpenLiberty, Payara, and Tomcat, approximately 5-10% of requests read a stale request identifier, which is roughly proportional to our failover ratio.
+There are a few possible reasons for this...
 
 ### Lack of concurrency controls on failover
 
 In the previous execution, we used 2 threads per client.
-Consider the following sequence of events of concurrent 2 request threads for the same session forwarded to a new failover target:
+Consider the following sequence of events of 2 concurrent request threads for the same session forwarded to a new failover target:
 
 ```mermaid
 sequenceDiagram
@@ -226,8 +226,8 @@ sequenceDiagram
 	Thread2 ->>+ SessionManager: Find session
 	SessionManager ->>+ SharedPersistence: Load session
 	SessionManager ->>+ SharedPersistence: Load session
-	SharedPersistence ->>- SessionManager: Deseriailise session
-	SharedPersistence ->>- SessionManager: Deseriailise session
+	SharedPersistence ->>- SessionManager: Deserialise session
+	SharedPersistence ->>- SessionManager: Deserialise session
 	SessionManager ->>- Thread1: return session
 	SessionManager ->>- Thread2: return session (copy)
 ```
@@ -267,7 +267,7 @@ sequenceDiagram
 In the event that a request is concurrent with a failover request, without cluster-wide concurrency controls, each server will permit reads/writes for the same session.
 This can result in a dirty read or lost write.
 
-You may recall from previous sections, [&sect;7.7.2 of the Jakarta Servlet specification](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1.html#distributed-environments) begins with this requirement for distributed containers:
+You may recall from previous sections that [&sect;7.7.2 of the Jakarta Servlet specification](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1.html#distributed-environments) begins with this requirement for distributed containers:
 
 > Within an application marked as distributable, all requests that are part of a session must be handled by one JVM at a time.
 
@@ -288,7 +288,7 @@ While proposing a fix to Spring Session that was causing duplicate invocations o
 Great! Let's simulate a reverse proxy using random balancing without session affinity using our companion project by setting the failover-ratio to 100%.
 
 Before testing with any concurrency, let's verify that each container can at least handle a single client making sequential requests to a cluster of 4 servers using a failover-ratio of 100%.
-Even though each subsequent requests is handled by a different server, no server will actually access the same session at the same time.
+Even though each subsequent request is handled by a different server, no server will actually access the same session at the same time.
 
 OpenLiberty:
 
@@ -392,16 +392,16 @@ Lost writes (out of 100): server-4
 Right out of the gate, we are off to a rocky start...
 
 Remember that the number of stale reads is computed by counting the number of duplicate request identifiers recorded per response, implying that one or more requests read an outdated value and thus generated the same request identifier as a previous request.
-The number of lost writes per server are computed by subtracting the number of stale reads from the difference between the last request identifier per server and the expected value, and thus represents an update whose loss was not due to a stale read.
+The number of lost writes per server is computed by subtracting the number of stale reads from the difference between the last request identifier per server and the expected value, and thus represents an update whose loss was not due to a stale read.
 
-Both Payara and WildFly were able to process all sequential requests successfully without any stale reads nor failures of any kind.
+Both Payara and WildFly were able to process all sequential requests successfully without any stale reads or failures of any kind.
 
 Tomcat, on the other hand, behaves very strangely.
 The first time a server receives a request for the existing session, it fails to locate the session attribute containing the request identifier.
 Logically, this should never occur, since this attribute was created during the session creation event.
 
 OpenLiberty exhibits an alarming number of stale reads and lost writes, especially given that all requests were made sequentially.
-This implies that sessions are replicated after the respond is flushed, but that subsequent requests, especially those received by another server, are permitted to read outdated session attributes.
+This implies that sessions are replicated after the response is flushed, but that subsequent requests, especially those received by another server, are permitted to read outdated session attributes.
 
 Remember that this run used *sequential* requests, whereas "modern" web applications usually involve some level of request concurrency per-user.
 Even a static web page (not using the ECMAScript fetch API) likely contains multiple references to user-specific assets, e.g. scripts, stylesheets, images, frames, etc, requiring a series of concurrent requests for the same session.
@@ -460,7 +460,7 @@ What can we conclude?
 
 For OpenLiberty, Payara, and Tomcat, at least, session affinity is *absolutely* required in order to retain session consistency between requests.
 These containers do not appear to make any attempt to coordinate reads/writes for the same session across multiple JVMs.
-In the event that a request is handled by a different server than the one to which the session has affinity, there is a high probably that the session state will not be consistent with previous requests.
+In the event that a request is handled by a different server than the one to which the session has affinity, there is a high probability that the session state will not be consistent with previous requests.
 
 Of the four containers tested, WildFly is the only application server able to maintain flawless consistency, even with multiple concurrent requests for the same session to each server in the cluster.
 
@@ -532,9 +532,9 @@ xychart
 That is not quite what we were promised.
 
 On a positive note, even with 8 concurrent requests to the cluster, unlike Tomcat's native distributed manager, no session repository caused any request failures, and the number of lost writes is relatively low.
-This is likely a side-effect of triggering replication eariler in the request chain, i.e. within a servlet filter, relative to when the response is flushed.
-However, all sesson repository implementations suffer from the same issue as OpenLiberty, Payara, and Tomcat: multiple concurrent requests cannot safely read/write from/to the session from different cluster members.
-Each of these containers permits concurrent access to the same logical session from multiple JVMs, in violation of the explicit requirement from servlet specification.
+This is likely a side-effect of triggering replication earlier in the request chain, i.e. within a servlet filter, relative to when the response is flushed.
+However, all session repository implementations suffer from the same issue as OpenLiberty, Payara, and Tomcat: multiple concurrent requests cannot safely read/write from/to the session from different cluster members.
+Each of these containers permits concurrent access to the same logical session from multiple JVMs, in violation of the explicit requirement from the servlet specification.
 
 In a future section, we will explore Spring Session in more detail, and what application developers should know before committing to the Spring ecosystem.
 
