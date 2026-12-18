@@ -43,7 +43,7 @@ A couple of paragraphs later, we get this:
 
 From this, we can conclude a few things:
 
-* A distributable web application is one that may run on multiple JVMs, and whose sessions, i.e. per-user application state, remains accessible beyond the lifespan of the JVM in which it originated.
+* A distributable web application is one that may run on multiple JVMs, and whose sessions, i.e. per-user application state, remain accessible beyond the lifespan of the JVM in which they originated.
 * A web application can leverage the distributable feature to improve its scalability, i.e. ability to handle an increasingly larger volume of requests/users.
 * A web application can leverage the distributable feature to improve the availability of its application user state, i.e. allowing user sessions to survive and remain accessible beyond the lifespan of the JVM on which they were created.
 
@@ -94,7 +94,7 @@ flowchart TD
 In general, deployments using shared persistence can more easily scale than those using distributed caching.
 By delegating the responsibility of storage, a cluster using shared persistence promises linear scalability.
 
-Ignoring constraints of the persistence store itself, for a server of cluster size N, the total heap capacity of the cluster, i.e. the total number of active sessions, can be defined as:
+Ignoring constraints of the persistence store itself, for a cluster of size N, the total heap capacity of the cluster, i.e. the total number of active sessions, can be defined as:
 
 &sum;C<sub>H</sub> = C<sub>H</sub> * N, where C<sub>H</sub> = heap capacity per server
 
@@ -157,7 +157,7 @@ flowchart TD
 ```
 
 The term "replication" is the process by which updates to session state are applied to other replicas.
-The term "full replication" to refers to the special case where the number of replicas is, by definition, the same as the cluster size.
+The term "full replication" refers to the special case where the number of replicas is, by definition, the same as the cluster size.
 
 Full replication tends to be less complex than using a fixed number of replicas, since state is always available locally, and replication targets are always known.
 In contrast, when using a fixed number of replicas:
@@ -174,7 +174,7 @@ The mechanics of replica assignment will vary between container implementations.
 #### Distributed caching: Scalability
 
 In general, deployments using distributed caching are less scalable than those using shared persistence.
-For a server of cluster size N, where a given session has R replicas, the total heap capacity of the cluster, i.e. the total number of active sessions, can be defined as:
+For a cluster of size N, where a given session has R replicas, the total heap capacity of the cluster, i.e. the total number of active sessions, can be defined as:
 
 &sum;C<sub>H</sub> = C<sub>H</sub> * N / R, where C<sub>H</sub> = heap capacity per server
 
